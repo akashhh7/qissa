@@ -5,7 +5,8 @@ import { createServer } from "node:http";
 import { Server } from "socket.io";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ApiError, GameId, RoomView } from "@qissa/shared";
+import { randomUUID } from "node:crypto";
+import type { ApiError, GameId, GameReaction, ReactionEmoji, RoomView } from "@qissa/shared";
 import { RoomManager } from "./room/roomManager.js";
 import { applyTicTacToeMove, createInitialTicTacToeState } from "./games/ticTacToe.js";
 
@@ -21,6 +22,7 @@ const io = new Server(httpServer, {
 });
 const rooms = new RoomManager();
 const clientBuildDirectory = resolve(serverDirectory, "../../client/dist");
+const allowedReactionEmojis: ReadonlySet<string> = new Set(["😂", "🔥", "👏", "😮", "🤔", "💀", "❤️"]);
 
 app.use(cors({ origin: process.env.CLIENT_ORIGIN ?? "http://localhost:5173" }));
 app.use(express.json());
@@ -190,6 +192,7 @@ io.on("connection", (socket) => {
     if (currentRoom.players.length !== 2 || currentRoom.players.some((item) => !item.connected || !item.ready)) return;
 
     currentRoom.status = "playing";
+    currentRoom.interrupted = false;
     currentRoom.gameState = createInitialTicTacToeState();
     io.to(roomId).emit("room:update", rooms.toView(currentRoom));
   });
@@ -198,7 +201,11 @@ io.on("connection", (socket) => {
     const authorized = getAuthorizedParticipant(payload);
     if (!authorized || typeof authorized.data.index !== "number") return;
     const { room: currentRoom, player } = authorized;
-    if (currentRoom.status !== "playing" || !currentRoom.gameState) return;
+    if (
+      currentRoom.status !== "playing" ||
+      !currentRoom.gameState ||
+      currentRoom.players.some((item) => !item.connected)
+    ) return;
 
     const nextState = applyTicTacToeMove(
       currentRoom.gameState,
@@ -209,6 +216,30 @@ io.on("connection", (socket) => {
     currentRoom.gameState = nextState;
     if (nextState.status !== "playing") currentRoom.status = "finished";
     io.to(roomId).emit("room:update", rooms.toView(currentRoom));
+  });
+
+  let lastReactionAt = 0;
+  socket.on("game:reaction", (payload: unknown) => {
+    const authorized = getAuthorizedParticipant(payload);
+    if (!authorized || typeof authorized.data.emoji !== "string") return;
+    const { room: currentRoom, player } = authorized;
+    if (
+      (currentRoom.status !== "playing" && currentRoom.status !== "finished") ||
+      currentRoom.players.some((item) => !item.connected) ||
+      !allowedReactionEmojis.has(authorized.data.emoji)
+    ) return;
+
+    const now = Date.now();
+    if (now - lastReactionAt < 700) return;
+    lastReactionAt = now;
+    const reaction: GameReaction = {
+      id: randomUUID(),
+      playerId: player.id,
+      nickname: player.nickname,
+      emoji: authorized.data.emoji as ReactionEmoji,
+      createdAt: now,
+    };
+    io.to(roomId).emit("game:reaction", reaction);
   });
 
   socket.on("game:rematch", (payload: unknown) => {
