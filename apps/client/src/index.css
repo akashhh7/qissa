@@ -3,11 +3,12 @@
 @tailwind utilities;
 
 :root {
-  font-family: Inter, system-ui, sans-serif;
+  font-family: "Inter Variable", Inter, sans-serif;
   color: #17191c;
   background: #f7f5ef;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+  font-optical-sizing: auto;
 }
 
 * {
@@ -94,5 +95,35 @@ a {
 @media (prefers-reduced-motion: reduce) {
   .qissa-reaction-burst {
     animation-duration: 0.01ms;
+  }
+}
+
+.ttt-mark {
+  font-family: "Inter Variable", Inter, sans-serif;
+  font-size: clamp(2.5rem, 11vw, 5rem);
+  font-weight: 900;
+  letter-spacing: -0.1em;
+  line-height: 1;
+}
+
+.ttt-winning-line {
+  stroke: #ef6a58;
+  stroke-dasharray: 3;
+  stroke-dashoffset: 3;
+  stroke-linecap: round;
+  stroke-width: 0.12;
+  animation: ttt-strike 550ms cubic-bezier(0.2, 0.75, 0.3, 1) forwards;
+}
+
+@keyframes ttt-strike {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ttt-winning-line {
+    animation-duration: 0.01ms;
+    stroke-dashoffset: 0;
   }
 }

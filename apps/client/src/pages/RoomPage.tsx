@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { io, type Socket } from "socket.io-client";
 import type { GameReaction, ReactionEmoji, RoomView } from "@qissa/shared";
 import { getRoom } from "../lib/api";
+import { enableGameAudio, playGameSound } from "../lib/gameSounds";
 import { getParticipant, getParticipantToken } from "../lib/session";
 
 export default function RoomPage() {
@@ -174,8 +175,32 @@ function TicTacToeBoard({
 }) {
   const navigate = useNavigate();
   const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
   const game = room.gameState;
   const me = room.players.find((player) => player.id === participantId);
+  const previousGameRef = useRef(game);
+
+  useEffect(() => {
+    if (!game) {
+      previousGameRef.current = game;
+      return;
+    }
+
+    const previousGame = previousGameRef.current;
+    if (soundEnabled && previousGame) {
+      const movedIndex = game.board.findIndex((mark, index) => mark !== previousGame.board[index]);
+      if (movedIndex >= 0) {
+        const movedMark = game.board[movedIndex];
+        const ownMark = me?.slot === 1 ? "X" : "O";
+        if (movedMark !== ownMark) playGameSound("move");
+      }
+
+      if (previousGame.status === "playing" && game.status === "won") playGameSound("win");
+      if (previousGame.status === "playing" && game.status === "draw") playGameSound("draw");
+    }
+    previousGameRef.current = game;
+  }, [game, me?.slot, soundEnabled]);
+
   if (!game || !me) {
     return (
       <main className="mx-auto max-w-lg px-5 py-16 text-center">
@@ -198,6 +223,10 @@ function TicTacToeBoard({
   const selfRequestedRematch = game.rematchVotes.includes(me.slot);
   const opponentRequestedRematch = opponent !== undefined && game.rematchVotes.includes(opponent.slot);
   const canReact = room.players.length === 2 && room.players.every((player) => player.connected);
+  const winningLine = game.winningLine?.map((cell) => ({
+    x: (cell % 3) + 0.5,
+    y: Math.floor(cell / 3) + 0.5,
+  }));
   const resultText =
     game.status === "draw"
       ? "It's a draw"
@@ -216,15 +245,32 @@ function TicTacToeBoard({
         <button onClick={() => navigate("/")} className="text-sm font-bold text-ink/55 hover:text-ink">
           ← Game library
         </button>
-        <span className="rounded-full bg-white px-3 py-2 text-xs font-bold text-ink/55">Room {room.code}</span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const nextEnabled = !soundEnabled;
+              setSoundEnabled(nextEnabled);
+              if (nextEnabled) enableGameAudio();
+            }}
+            aria-pressed={soundEnabled}
+            className="rounded-full border border-ink/10 bg-white px-3 py-2 text-xs font-bold text-ink/70 transition hover:bg-paper"
+          >
+            {soundEnabled ? "Sound on" : "Sound off"}
+          </button>
+          <span className="rounded-full bg-white px-3 py-2 text-xs font-bold text-ink/55">Room {room.code}</span>
+        </div>
       </div>
 
       <div className="grid items-center gap-8 rounded-[2.25rem] border border-ink/10 bg-white p-5 sm:p-8 md:grid-cols-[1fr_280px]">
-        <div className="grid aspect-square grid-cols-3 overflow-hidden rounded-3xl border-4 border-ink bg-paper shadow-[8px_8px_0_#17191c]">
+        <div className="relative grid aspect-square grid-cols-3 overflow-hidden rounded-3xl border-4 border-ink bg-paper shadow-[8px_8px_0_#17191c]">
           {game.board.map((cell, index) => (
             <button
               key={index}
-              onClick={() => emit("game:move", { index })}
+              onClick={() => {
+                if (soundEnabled) playGameSound("move");
+                emit("game:move", { index });
+              }}
               disabled={
                 game.status !== "playing" ||
                 room.interrupted ||
@@ -234,9 +280,24 @@ function TicTacToeBoard({
               }
               className="grid place-items-center border border-ink/25 text-5xl font-black transition enabled:hover:bg-coral/10 sm:text-7xl"
             >
-              {cell}
+              <span className="ttt-mark">{cell}</span>
             </button>
           ))}
+          {winningLine && (
+            <svg
+              className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+              viewBox="0 0 3 3"
+              aria-hidden="true"
+            >
+              <line
+                className="ttt-winning-line"
+                x1={winningLine[0].x}
+                y1={winningLine[0].y}
+                x2={winningLine[2].x}
+                y2={winningLine[2].y}
+              />
+            </svg>
+          )}
         </div>
 
         <div>

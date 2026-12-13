@@ -1,8 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { applyTicTacToeMove, createInitialTicTacToeState } from "./games/ticTacToe.js";
+import {
+  applyTicTacToeMove,
+  createInitialTicTacToeState,
+  createTicTacToeRematchState,
+} from "./games/ticTacToe.js";
 import { RoomManager } from "./room/roomManager.js";
 
 describe("Tic-Tac-Toe engine", () => {
+  it("alternates the opening player after each rematch", () => {
+    const firstGame = createInitialTicTacToeState();
+    const secondGame = createTicTacToeRematchState(firstGame);
+    const thirdGame = createTicTacToeRematchState(secondGame);
+
+    expect(firstGame.turn).toBe(1);
+    expect(secondGame.turn).toBe(2);
+    expect(thirdGame.turn).toBe(1);
+  });
+
   it("alternates turns and rejects moves out of turn", () => {
     const initial = createInitialTicTacToeState();
     const firstMove = applyTicTacToeMove(initial, 1, 0);
@@ -25,6 +39,25 @@ describe("Tic-Tac-Toe engine", () => {
     expect(state.winner).toBe(1);
     expect(state.winningLine).toEqual([0, 1, 2]);
     expect(applyTicTacToeMove(state, 2, 8)).toBeNull();
+  });
+
+  it.each([
+    {
+      name: "vertical",
+      moves: [[1, 0], [2, 1], [1, 3], [2, 2], [1, 6]] as Array<[1 | 2, number]>,
+      winningLine: [0, 3, 6],
+    },
+    {
+      name: "diagonal",
+      moves: [[1, 0], [2, 1], [1, 4], [2, 2], [1, 8]] as Array<[1 | 2, number]>,
+      winningLine: [0, 4, 8],
+    },
+  ])("returns the winning line for a $name win", ({ moves, winningLine }) => {
+    let state = createInitialTicTacToeState();
+    for (const [slot, index] of moves) {
+      state = applyTicTacToeMove(state, slot, index)!;
+    }
+    expect(state.winningLine).toEqual(winningLine);
   });
 
   it("detects a draw", () => {
