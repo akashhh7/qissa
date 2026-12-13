@@ -30,7 +30,7 @@ export interface RoomView {
   gameState: TicTacToeState | null;
 }
 
-export type ReactionEmoji = "😂" | "🔥" | "👏" | "😮" | "🤔" | "💀" | "❤️";
+export type ReactionEmoji = "😂" | "😁" | "🐢" | "🤩" | "🤔" | "😛" | "❤️";
 
 export interface GameReaction {
   id: string;
