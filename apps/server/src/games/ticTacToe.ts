@@ -6,15 +6,20 @@ const winningLines = [
   [0, 4, 8], [2, 4, 6],
 ];
 
-export function createInitialTicTacToeState(): TicTacToeState {
+export function createInitialTicTacToeState(startingPlayer: PlayerSlot = 1): TicTacToeState {
   return {
     board: Array(9).fill(null),
-    turn: 1,
+    startingPlayer,
+    turn: startingPlayer,
     status: "playing",
     winner: null,
     winningLine: null,
     rematchVotes: [],
   };
+}
+
+export function createTicTacToeRematchState(previousState: TicTacToeState): TicTacToeState {
+  return createInitialTicTacToeState(previousState.startingPlayer === 1 ? 2 : 1);
 }
 
 export function applyTicTacToeMove(

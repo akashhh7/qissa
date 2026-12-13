@@ -8,7 +8,11 @@ import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import type { ApiError, GameId, GameReaction, ReactionEmoji, RoomView } from "@qissa/shared";
 import { RoomManager } from "./room/roomManager.js";
-import { applyTicTacToeMove, createInitialTicTacToeState } from "./games/ticTacToe.js";
+import {
+  applyTicTacToeMove,
+  createInitialTicTacToeState,
+  createTicTacToeRematchState,
+} from "./games/ticTacToe.js";
 
 const serverDirectory = dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: resolve(serverDirectory, "../../../.env") });
@@ -252,7 +256,7 @@ io.on("connection", (socket) => {
 
     if (currentRoom.gameState.rematchVotes.length === 2) {
       currentRoom.status = "playing";
-      currentRoom.gameState = createInitialTicTacToeState();
+      currentRoom.gameState = createTicTacToeRematchState(currentRoom.gameState);
     }
     io.to(roomId).emit("room:update", rooms.toView(currentRoom));
   });

@@ -11,7 +11,7 @@ export default {
         mint: "#71b99a",
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
+        sans: ["Inter Variable", "Inter", "sans-serif"],
       },
     },
   },

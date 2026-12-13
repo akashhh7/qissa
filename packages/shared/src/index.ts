@@ -12,6 +12,7 @@ export interface PlayerIdentity {
 
 export interface TicTacToeState {
   board: Array<"X" | "O" | null>;
+  startingPlayer: PlayerSlot;
   turn: PlayerSlot;
   status: "playing" | "won" | "draw";
   winner: PlayerSlot | null;
