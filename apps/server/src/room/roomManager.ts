@@ -11,6 +11,7 @@ export interface Room {
   code: string;
   gameId: GameId;
   status: RoomStatus;
+  interrupted: boolean;
   players: RoomPlayer[];
   gameState: TicTacToeState | null;
   expiresAt: number;
@@ -31,6 +32,7 @@ export class RoomManager {
       code: this.generateCode(),
       gameId,
       status: "waiting",
+      interrupted: false,
       players: [{
         id: participantId,
         nickname,
@@ -92,6 +94,9 @@ export class RoomManager {
 
     player.socketId = socketId;
     player.connected = true;
+    if (room.players.length === 2 && room.players.every((item) => item.connected)) {
+      room.interrupted = false;
+    }
     return room;
   }
 
@@ -100,10 +105,10 @@ export class RoomManager {
       const player = room.players.find((item) => item.socketId === socketId);
       if (player) {
         player.connected = false;
-        player.ready = false;
         player.socketId = undefined;
-        room.status = room.status === "playing" ? "waiting" : room.status;
-        room.gameState = null;
+        if (room.status === "playing" || room.status === "finished") {
+          room.interrupted = true;
+        }
         return room;
       }
     }
@@ -146,6 +151,7 @@ export class RoomManager {
       code: room.code,
       gameId: room.gameId,
       status: room.status,
+      interrupted: room.interrupted,
       players: room.players.map(({ socketId: _socketId, tokenHash: _tokenHash, ...player }) => player),
       gameState: room.gameState,
     };

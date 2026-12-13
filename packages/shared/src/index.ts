@@ -24,8 +24,19 @@ export interface RoomView {
   code: string;
   gameId: GameId;
   status: RoomStatus;
+  interrupted: boolean;
   players: PlayerIdentity[];
   gameState: TicTacToeState | null;
+}
+
+export type ReactionEmoji = "😂" | "🔥" | "👏" | "😮" | "🤔" | "💀" | "❤️";
+
+export interface GameReaction {
+  id: string;
+  playerId: string;
+  nickname: string;
+  emoji: ReactionEmoji;
+  createdAt: number;
 }
 
 export interface CreateRoomResponse {

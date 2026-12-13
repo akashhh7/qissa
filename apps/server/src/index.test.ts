@@ -67,6 +67,29 @@ describe("RoomManager", () => {
     expect(rooms.attachSocket(created.room.id, created.participantId, "socket-2")).toBeNull();
   });
 
+  it("preserves an in-progress match when a player disconnects and reconnects", () => {
+    const rooms = new RoomManager();
+    const created = rooms.create("tic-tac-toe", "Aarav")!;
+    const joined = rooms.join(created.room.id, "tic-tac-toe", "Meera");
+    if (joined.type !== "JOINED") throw new Error("Expected second player to join");
+
+    rooms.attachSocket(created.room.id, created.participantId, "socket-1");
+    rooms.attachSocket(created.room.id, joined.participantId, "socket-2");
+    const room = rooms.findById(created.room.id)!;
+    room.status = "playing";
+    room.gameState = createInitialTicTacToeState();
+    room.gameState.board[0] = "X";
+
+    const interrupted = rooms.detachSocket("socket-2");
+    expect(interrupted?.interrupted).toBe(true);
+    expect(interrupted?.status).toBe("playing");
+    expect(interrupted?.gameState?.board[0]).toBe("X");
+
+    const resumed = rooms.attachSocket(created.room.id, joined.participantId, "socket-3");
+    expect(resumed?.interrupted).toBe(false);
+    expect(resumed?.gameState?.board[0]).toBe("X");
+  });
+
   it("rejects a third player from a full room", () => {
     const rooms = new RoomManager();
     const created = rooms.create("tic-tac-toe", "Aarav")!;
