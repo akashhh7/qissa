@@ -6,7 +6,14 @@ import { Server } from "socket.io";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
-import type { ApiError, GameId, GameReaction, ReactionEmoji, RoomView } from "@qissa/shared";
+import {
+  REACTION_EMOJIS,
+  type ApiError,
+  type GameId,
+  type GameReaction,
+  type ReactionEmoji,
+  type RoomView,
+} from "@qissa/shared";
 import { RoomManager } from "./room/roomManager.js";
 import {
   applyTicTacToeMove,
@@ -26,7 +33,11 @@ const io = new Server(httpServer, {
 });
 const rooms = new RoomManager();
 const clientBuildDirectory = resolve(serverDirectory, "../../client/dist");
-const allowedReactionEmojis: ReadonlySet<string> = new Set(["😂", "🔥", "👏", "😮", "🤔", "💀", "❤️"]);
+const allowedReactionEmojis = new Set<string>(REACTION_EMOJIS);
+
+function isReactionEmoji(emoji: unknown): emoji is ReactionEmoji {
+  return typeof emoji === "string" && allowedReactionEmojis.has(emoji);
+}
 
 app.use(cors({ origin: process.env.CLIENT_ORIGIN ?? "http://localhost:5173" }));
 app.use(express.json());
@@ -225,12 +236,11 @@ io.on("connection", (socket) => {
   let lastReactionAt = 0;
   socket.on("game:reaction", (payload: unknown) => {
     const authorized = getAuthorizedParticipant(payload);
-    if (!authorized || typeof authorized.data.emoji !== "string") return;
+    if (!authorized || !isReactionEmoji(authorized.data.emoji)) return;
     const { room: currentRoom, player } = authorized;
     if (
       (currentRoom.status !== "playing" && currentRoom.status !== "finished") ||
-      currentRoom.players.some((item) => !item.connected) ||
-      !allowedReactionEmojis.has(authorized.data.emoji)
+      currentRoom.players.some((item) => !item.connected)
     ) return;
 
     const now = Date.now();
@@ -240,7 +250,7 @@ io.on("connection", (socket) => {
       id: randomUUID(),
       playerId: player.id,
       nickname: player.nickname,
-      emoji: authorized.data.emoji as ReactionEmoji,
+      emoji: authorized.data.emoji,
       createdAt: now,
     };
     io.to(roomId).emit("game:reaction", reaction);

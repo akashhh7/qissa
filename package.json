@@ -6,6 +6,7 @@
     "packages/*"
   ],
   "scripts": {
+    "predev": "npm run build -w packages/shared",
     "dev": "concurrently -n client,server -c cyan,yellow \"npm run dev -w apps/client\" \"npm run dev -w apps/server\"",
     "build": "npm run build -w packages/shared && npm run build -w apps/server && npm run build -w apps/client",
     "start": "npm run start -w apps/server",

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { io, type Socket } from "socket.io-client";
-import type { GameReaction, ReactionEmoji, RoomView } from "@qissa/shared";
+import { REACTION_EMOJIS, type GameReaction, type RoomView } from "@qissa/shared";
 import { getRoom } from "../lib/api";
 import { enableGameAudio, playGameSound } from "../lib/gameSounds";
 import { getParticipant, getParticipantToken } from "../lib/session";
@@ -342,7 +342,7 @@ function TicTacToeBoard({
                   role="group"
                   aria-label="Choose a reaction"
                 >
-                  {reactionChoices.map((emoji) => (
+                  {REACTION_EMOJIS.map((emoji) => (
                     <button
                       key={emoji}
                       type="button"
@@ -390,8 +390,6 @@ function TicTacToeBoard({
     </>
   );
 }
-
-const reactionChoices: ReactionEmoji[] = ["😂", "🔥", "👏", "😮", "🤔", "💀", "❤️"];
 
 function ReactionLayer({ reactions }: { reactions: GameReaction[] }) {
   return (
