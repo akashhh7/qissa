@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { applyTicTacToeMove, createInitialTicTacToeState } from "./games/ticTacToe.js";
+import { RoomManager } from "./room/roomManager.js";
+
+describe("Tic-Tac-Toe engine", () => {
+  it("alternates turns and rejects moves out of turn", () => {
+    const initial = createInitialTicTacToeState();
+    const firstMove = applyTicTacToeMove(initial, 1, 0);
+    expect(firstMove?.board[0]).toBe("X");
+    expect(firstMove?.turn).toBe(2);
+    expect(applyTicTacToeMove(firstMove!, 1, 1)).toBeNull();
+  });
+
+  it("detects wins and rejects moves after completion", () => {
+    let state = createInitialTicTacToeState();
+    const moves: Array<[1 | 2, number]> = [
+      [1, 0], [2, 3], [1, 1], [2, 4], [1, 2],
+    ];
+    for (const [slot, index] of moves) {
+      const next = applyTicTacToeMove(state, slot, index);
+      expect(next).not.toBeNull();
+      state = next!;
+    }
+    expect(state.status).toBe("won");
+    expect(state.winner).toBe(1);
+    expect(state.winningLine).toEqual([0, 1, 2]);
+    expect(applyTicTacToeMove(state, 2, 8)).toBeNull();
+  });
+
+  it("detects a draw", () => {
+    let state = createInitialTicTacToeState();
+    const moves: Array<[1 | 2, number]> = [
+      [1, 0], [2, 1], [1, 2], [2, 4], [1, 3], [2, 5], [1, 7], [2, 6], [1, 8],
+    ];
+    for (const [slot, index] of moves) {
+      state = applyTicTacToeMove(state, slot, index)!;
+    }
+    expect(state.status).toBe("draw");
+  });
+});
+
+describe("RoomManager", () => {
+  it("creates, joins, and exposes a single room", () => {
+    const rooms = new RoomManager();
+    const created = rooms.create("tic-tac-toe", "Aarav");
+    expect(created).not.toBeNull();
+
+    const joined = rooms.join(created!.room.id, "tic-tac-toe", "Meera");
+    expect(joined.type).toBe("JOINED");
+    expect(joined.room?.players).toHaveLength(2);
+  });
+
+  it("authenticates participant tokens without exposing their hashes", () => {
+    const rooms = new RoomManager();
+    const created = rooms.create("tic-tac-toe", "Aarav")!;
+
+    expect(rooms.authenticate(created.room.id, created.participantId, created.participantToken)).toBe(true);
+    expect(rooms.authenticate(created.room.id, created.participantId, "wrong-token")).toBe(false);
+    expect(rooms.toView(created.room).players[0]).not.toHaveProperty("tokenHash");
+  });
+
+  it("allows only one active socket for a participant", () => {
+    const rooms = new RoomManager();
+    const created = rooms.create("tic-tac-toe", "Aarav")!;
+
+    expect(rooms.attachSocket(created.room.id, created.participantId, "socket-1")).not.toBeNull();
+    expect(rooms.attachSocket(created.room.id, created.participantId, "socket-2")).toBeNull();
+  });
+
+  it("rejects a third player from a full room", () => {
+    const rooms = new RoomManager();
+    const created = rooms.create("tic-tac-toe", "Aarav")!;
+    rooms.join(created.room.id, "tic-tac-toe", "Meera");
+    expect(rooms.join(created.room.id, "tic-tac-toe", "Third")).toEqual({
+      type: "ROOM_FULL",
+    });
+  });
+});
